@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "defaultDecision": "deny",
+  "roles": {
+    "viewer": {
+      "description": "Store staff: look up products and stock",
+      "tools": {
+        "inventory": ["list_products", "get_stock_level"]
+      },
+      "rateLimitPerMinute": 30
+    },
+    "editor": {
+      "description": "Inventory managers: can also adjust stock",
+      "tools": {
+        "inventory": ["list_products", "get_stock_level", "adjust_stock"]
+      },
+      "rateLimitPerMinute": 30
+    },
+    "purchasing": {
+      "description": "Buyers: can see supplier contacts, cannot adjust stock",
+      "tools": {
+        "inventory": ["list_products", "get_stock_level", "get_supplier_contact"]
+      },
+      "rateLimitPerMinute": 30
+    },
+    "contractor": {
+      "description": "Outside contractor: product list only, tightly rate limited",
+      "tools": {
+        "inventory": ["list_products"]
+      },
+      "rateLimitPerMinute": 3
+    }
+  }
+}

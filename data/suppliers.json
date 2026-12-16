@@ -1,0 +1,6 @@
+[
+  { "supplierId": "SUP-01", "company": "Wasatch Outdoor Supply (fictional)", "contact": "Jordan Example", "email": "jordan@example.com", "phone": "555-0101", "paymentTerms": "Net 30" },
+  { "supplierId": "SUP-02", "company": "Timpanogos Gear Co. (fictional)", "contact": "Casey Example", "email": "casey@example.com", "phone": "555-0102", "paymentTerms": "Net 45" },
+  { "supplierId": "SUP-03", "company": "Uinta Trail Goods (fictional)", "contact": "Riley Example", "email": "riley@example.com", "phone": "555-0103", "paymentTerms": "Net 30" },
+  { "supplierId": "SUP-04", "company": "Bonneville Footwear (fictional)", "contact": "Morgan Example", "email": "morgan@example.com", "phone": "555-0104", "paymentTerms": "Net 60" }
+]

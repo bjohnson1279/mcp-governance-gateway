@@ -1,0 +1,27 @@
+{
+  "name": "mcp-governance-gateway",
+  "version": "0.1.0",
+  "description": "Proof of concept: an MCP governance gateway enforcing role-based tool access and audit logging in front of an MCP server",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "demo": "tsx scripts/demo.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start:gateway": "node dist/gateway/index.js",
+    "start:inventory": "node dist/inventory-server/index.js"
+  },
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,10 @@
+[
+  { "sku": "BKE-1001", "name": "Trail Bike Helmet", "category": "Safety", "location": "Provo", "onHand": 42, "reorderPoint": 15, "supplierId": "SUP-01" },
+  { "sku": "BKE-1002", "name": "Road Bike Helmet", "category": "Safety", "location": "Provo", "onHand": 8, "reorderPoint": 12, "supplierId": "SUP-01" },
+  { "sku": "CMP-2001", "name": "2-Person Tent", "category": "Camping", "location": "Orem", "onHand": 17, "reorderPoint": 5, "supplierId": "SUP-02" },
+  { "sku": "CMP-2002", "name": "Sleeping Bag 20F", "category": "Camping", "location": "Orem", "onHand": 3, "reorderPoint": 10, "supplierId": "SUP-02" },
+  { "sku": "CMP-2003", "name": "Camp Stove", "category": "Camping", "location": "Lehi", "onHand": 25, "reorderPoint": 8, "supplierId": "SUP-03" },
+  { "sku": "HKE-3001", "name": "Trekking Poles", "category": "Hiking", "location": "Lehi", "onHand": 60, "reorderPoint": 20, "supplierId": "SUP-03" },
+  { "sku": "HKE-3002", "name": "Hydration Pack 3L", "category": "Hiking", "location": "Provo", "onHand": 0, "reorderPoint": 10, "supplierId": "SUP-01" },
+  { "sku": "HKE-3003", "name": "Trail Running Shoes", "category": "Hiking", "location": "Orem", "onHand": 31, "reorderPoint": 12, "supplierId": "SUP-04" }
+]

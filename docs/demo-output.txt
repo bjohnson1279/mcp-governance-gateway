@@ -1,0 +1,130 @@
+
+========================================================================
+1. Alice, role 'viewer': can look things up, cannot change or see supplier data
+========================================================================
+Tools this role can see (2):
+  - inventory__list_products
+  - inventory__get_stock_level
+
+> inventory__get_stock_level {"sku":"CMP-2002"}
+  ✓ {
+      "sku": "CMP-2002",
+      "name": "Sleeping Bag 20F",
+      "location": "Orem",
+      "onHand": 3,
+      "reorderPoint": 10,
+      "needsReorder": true
+    }
+
+> inventory__adjust_stock {"sku":"CMP-2002","delta":20,"reason":"restock"}
+  ✗ Denied by governance gateway: tool 'adjust_stock' on server 'inventory' is not permitted for role 'viewer'. Ask the AI platform team if you need access.
+
+> inventory__get_supplier_contact {"sku":"CMP-2002"}
+  ✗ Denied by governance gateway: tool 'get_supplier_contact' on server 'inventory' is not permitted for role 'viewer'. Ask the AI platform team if you need access.
+
+> billing__export_invoices {}
+  ✗ Denied by governance gateway: 'billing__export_invoices' is not a tool on any approved server
+
+========================================================================
+2. Bob, role 'editor': can preview a stock adjustment
+========================================================================
+Tools this role can see (3):
+  - inventory__list_products
+  - inventory__get_stock_level
+  - inventory__adjust_stock
+
+> inventory__adjust_stock {"sku":"CMP-2002","delta":20,"reason":"Received PO 4471"}
+  ✓ {
+      "sku": "CMP-2002",
+      "name": "Sleeping Bag 20F",
+      "currentOnHand": 3,
+      "delta": 20,
+      "projectedOnHand": 23,
+      "belowReorderPoint": false,
+      "applied": false,
+  ...
+
+========================================================================
+3. Carol, role 'purchasing': sees supplier contacts, cannot adjust stock
+========================================================================
+
+> inventory__get_supplier_contact {"sku":"HKE-3002"}
+  ✓ {
+      "supplierId": "SUP-01",
+      "company": "Wasatch Outdoor Supply (fictional)",
+      "contact": "Jordan Example",
+      "email": "jordan@example.com",
+      "phone": "555-0101",
+      "paymentTerms": "Net 30"
+    }
+
+> inventory__adjust_stock {"sku":"HKE-3002","delta":10,"reason":"restock"}
+  ✗ Denied by governance gateway: tool 'adjust_stock' on server 'inventory' is not permitted for role 'purchasing'. Ask the AI platform team if you need access.
+
+========================================================================
+4. Dana, role 'contractor': limited to 3 calls a minute
+========================================================================
+
+> inventory__list_products {"search":"helmet","limit":2}
+  ✓ [
+      {
+        "sku": "BKE-1001",
+        "name": "Trail Bike Helmet",
+        "category": "Safety",
+        "location": "Provo",
+        "onHand": 42,
+        "reorderPoint": 15,
+  ...
+
+> inventory__list_products {"search":"helmet","limit":2}
+  ✓ [
+      {
+        "sku": "BKE-1001",
+        "name": "Trail Bike Helmet",
+        "category": "Safety",
+        "location": "Provo",
+        "onHand": 42,
+        "reorderPoint": 15,
+  ...
+
+> inventory__list_products {"search":"helmet","limit":2}
+  ✓ [
+      {
+        "sku": "BKE-1001",
+        "name": "Trail Bike Helmet",
+        "category": "Safety",
+        "location": "Provo",
+        "onHand": 42,
+        "reorderPoint": 15,
+  ...
+
+> inventory__list_products {"search":"helmet","limit":2}
+  ✗ Denied by governance gateway: rate limit of 3 calls per minute exceeded for user 'dana'
+
+========================================================================
+5. Eve, role 'intern' (not in policy.json): sees nothing
+========================================================================
+Tools this role can see (0):
+
+> inventory__list_products {}
+  ✗ Denied by governance gateway: unknown role 'intern'. Ask the AI platform team if you need access.
+
+========================================================================
+6. The audit trail (audit-demo/*.jsonl)
+========================================================================
+user   role        tool                            decision outcome       ms   args (HMAC)
+alice  viewer      inventory.get_stock_level       allow    success       3    783098dd26ce…
+alice  viewer      inventory.adjust_stock          deny     denied        0    6101161d44e9…
+alice  viewer      inventory.get_supplier_contact  deny     denied        0    783098dd26ce…
+alice  viewer      billing.export_invoices         deny     denied        0    8f331a6151ea…
+bob    editor      inventory.adjust_stock          allow    success       4    a62fb81a897a…
+carol  purchasing  inventory.get_supplier_contact  allow    success       4    02c0dcd78855…
+carol  purchasing  inventory.adjust_stock          deny     denied        0    7d5c733f8865…
+dana   contractor  inventory.list_products         allow    success       4    e6d471c57e60…
+dana   contractor  inventory.list_products         allow    success       1    e6d471c57e60…
+dana   contractor  inventory.list_products         allow    success       1    e6d471c57e60…
+dana   contractor  inventory.list_products         deny     rate_limited  0    e6d471c57e60…
+eve    intern      inventory.list_products         deny     denied        0    8f331a6151ea…
+
+12 tool calls logged: 6 allowed, 6 denied. Arguments are hashed, never stored.
+Full JSON lines are in ./audit-demo

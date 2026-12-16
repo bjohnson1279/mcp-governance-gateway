@@ -1,0 +1,10 @@
+{
+  "upstreams": {
+    "inventory": {
+      "description": "Inventory MCP server (built version)",
+      "command": "node",
+      "args": ["dist/inventory-server/index.js"],
+      "timeoutMs": 10000
+    }
+  }
+}

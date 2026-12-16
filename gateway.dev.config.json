@@ -1,0 +1,10 @@
+{
+  "upstreams": {
+    "inventory": {
+      "description": "Inventory MCP server, run from TypeScript source (used by the demo and tests)",
+      "command": "node",
+      "args": ["--import", "tsx", "src/inventory-server/index.ts"],
+      "timeoutMs": 10000
+    }
+  }
+}

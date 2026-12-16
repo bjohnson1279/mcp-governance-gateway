@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "governed-tools": {
+      "command": "node",
+      "args": ["dist/gateway/index.js"],
+      "env": {
+        "GATEWAY_USER": "your-username",
+        "GATEWAY_ROLE": "viewer",
+        "GATEWAY_AUDIT_KEY": "change-me-local-only"
+      }
+    }
+  }
+}
