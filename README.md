@@ -17,7 +17,7 @@ The inventory server has no access control of its own, on purpose. It stands in 
 
 ## Quick start
 
-Requires Node 20 or later.
+Requires Node 24 or later.
 
 ```bash
 npm install
