@@ -1,5 +1,7 @@
 # MCP Governance Gateway (proof of concept)
 
+Proof of concept: role-based MCP tool access, rate limiting and audit logging
+
 A small TypeScript gateway that sits between Claude and an MCP server. It decides which tools each role can see and call, blocks everything else by default, rate-limits callers, and writes an audit line for every call with the arguments hashed instead of stored.
 
 ```
