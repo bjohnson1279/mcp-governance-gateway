@@ -15,4 +15,4 @@ concurrency:
 
 jobs:
   ci:
-    uses: bjohnson1279/ci-workflows/.github/workflows/node-ci.yml@main
+    uses: bjohnson1279/ci-workflows/.github/workflows/node-ci.yml@v1
