@@ -31,13 +31,15 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import {
   CallToolRequestSchema,
+  ErrorCode,
   ListToolsRequestSchema,
+  McpError,
   type CallToolResult,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { AuditLog, hashArgs, type Outcome } from "./audit.js";
 import { loadConfig, qualify, splitQualified, type UpstreamConfig } from "./config.js";
-import { evaluate, loadPolicy, RateLimiter } from "./policy.js";
+import { evaluate, findRole, loadPolicy, RateLimiter } from "./policy.js";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const log = (msg: string) => console.error(`[gateway] ${msg}`); // stdout is reserved for MCP
@@ -54,7 +56,7 @@ const policy = loadPolicy(process.env.GATEWAY_POLICY ?? join(projectRoot, "polic
 const upstreamConfigs = loadConfig(process.env.GATEWAY_CONFIG ?? join(projectRoot, "gateway.config.json"));
 const audit = new AuditLog(process.env.GATEWAY_AUDIT_DIR ?? join(projectRoot, "audit"));
 const limiter = new RateLimiter();
-const rateLimit = policy.roles[role]?.rateLimitPerMinute;
+const rateLimit = findRole(policy, role)?.rateLimitPerMinute;
 const auditKey = process.env.GATEWAY_AUDIT_KEY;
 if (!auditKey) log("warning: GATEWAY_AUDIT_KEY not set, argument hashes use plain SHA-256");
 
@@ -65,7 +67,7 @@ try {
   log(`cannot write audit log, refusing to start: ${(err as Error).message}`);
   process.exit(1);
 }
-if (!policy.roles[role]) log(`warning: role '${role}' is not in policy.json, so every tool will be denied`);
+if (!findRole(policy, role)) log(`warning: role '${role}' is not in policy.json, so every tool will be denied`);
 
 // ── 3. Connect to each approved upstream server as an MCP client ───────────
 interface Upstream {
@@ -105,16 +107,23 @@ const server = new Server(
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const visible: Tool[] = [];
   for (const [serverName, { client }] of upstreams) {
-    const { tools } = await client.listTools();
-    for (const tool of tools) {
-      if (evaluate(policy, role, serverName, tool.name).allowed) {
-        visible.push({
-          ...tool,
-          name: qualify(serverName, tool.name),
-          description: `[${serverName}] ${tool.description ?? ""}`.trim(),
-        });
+    const seen = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const { tools, nextCursor } = await client.listTools({ cursor });
+      for (const tool of tools) {
+        if (evaluate(policy, role, serverName, tool.name).allowed) {
+          visible.push({
+            ...tool,
+            name: qualify(serverName, tool.name),
+            description: `[${serverName}] ${tool.description ?? ""}`.trim(),
+          });
+        }
       }
-    }
+      // A repeated cursor would loop forever.
+      cursor = nextCursor && !seen.has(nextCursor) ? nextCursor : undefined;
+      if (cursor) seen.add(cursor);
+    } while (cursor);
   }
   return { tools: visible };
 });
@@ -123,6 +132,11 @@ const denied = (message: string): CallToolResult => ({
   content: [{ type: "text", text: `Denied by governance gateway: ${message}` }],
   isError: true,
 });
+
+// For the audit log: the kind of error only. An upstream's message can repeat
+// the arguments, which must never be stored.
+const errorKind = (err: unknown): string =>
+  err instanceof McpError ? `MCP error ${err.code} (${ErrorCode[err.code] ?? "unknown"})` : "unexpected error";
 
 // tools/call: the actual security boundary.
 server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToolResult> => {
@@ -133,17 +147,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToo
   const serverName = target?.server ?? "unknown";
   const toolName = target?.tool ?? name;
 
+  const call = { sessionId, user, role, callId: randomUUID(), server: serverName, tool: toolName, argsHash };
+
   const record = (decision: "allow" | "deny", outcome: Outcome, reason?: string) =>
     audit.write({
       event: "tool_call",
-      sessionId,
-      user,
-      role,
-      server: serverName,
-      tool: toolName,
+      ...call,
       decision,
       reason,
-      argsHash,
       durationMs: Math.round(performance.now() - started),
       outcome,
     });
@@ -170,7 +181,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToo
     return denied(reason);
   }
 
-  // d) Forward unchanged, with a timeout.
+  // d) Record the call before running it. No audit trail, no access.
+  try {
+    audit.write({ event: "tool_call_start", ...call, decision: "allow" });
+  } catch (err) {
+    log(`cannot write audit log, call refused: ${(err as Error).message}`);
+    return denied("the audit log cannot be written, so the call was not run");
+  }
+
+  // e) Forward unchanged, with a timeout.
   try {
     const result = (await upstream.client.callTool(
       { name: target.tool, arguments: args },
@@ -181,7 +200,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToo
     return result;
   } catch (err) {
     const message = (err as Error).message;
-    record("allow", "upstream_error", message);
+    record("allow", "upstream_error", errorKind(err));
     return { content: [{ type: "text", text: `Upstream server '${target.server}' failed: ${message}` }], isError: true };
   }
 });

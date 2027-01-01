@@ -9,6 +9,10 @@
  *    employee data into the log. It is a keyed hash (HMAC-SHA256): a plain
  *    SHA-256 of short inputs like {"sku":"CMP-2002"} could be reversed by
  *    hashing likely values, which the secret key prevents.
+ *  - A permitted call is logged twice: "tool_call_start" before it runs, so
+ *    nothing runs unrecorded, and "tool_call" with the outcome afterwards.
+ *    Both carry the same callId. A start without an outcome means the gateway
+ *    stopped, or could not write, while the call was running.
  *  - Writes are synchronous and the gateway refuses to start if it cannot
  *    write here (fail closed): no audit trail, no access.
  */
@@ -20,10 +24,11 @@ export type Outcome = "success" | "tool_error" | "denied" | "rate_limited" | "up
 
 export interface AuditEvent {
   ts: string;
-  event: "session_start" | "session_end" | "tool_call";
+  event: "session_start" | "session_end" | "tool_call_start" | "tool_call";
   sessionId: string;
   user: string;
   role: string;
+  callId?: string;
   server?: string;
   tool?: string;
   decision?: "allow" | "deny";

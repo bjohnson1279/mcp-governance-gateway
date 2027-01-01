@@ -47,6 +47,7 @@ let spawned: SpawnOptions[];
 let received: { tool: string; args: Args }[];
 let respond: (args: Args) => CallToolResult | Promise<CallToolResult>;
 let pages: string[][];
+let repeatCursor: boolean;
 let listeners: Record<string, () => void>;
 let exits: unknown[];
 let logged: string[];
@@ -56,6 +57,7 @@ beforeEach(() => {
   auditDir = join(dir, "audit");
   [spawned, received, pages, exits, logged, listeners] = [[], [], [["read", "write"]], [], [], {}];
   respond = () => ok("done");
+  repeatCursor = false;
 
   links.spawn = (options) => {
     spawned.push(options as SpawnOptions);
@@ -64,7 +66,7 @@ beforeEach(() => {
       const page = Number(params?.cursor ?? 0);
       return {
         tools: pages[page].map((name) => ({ name, description: `${name} things`, inputSchema: { type: "object" as const } })),
-        ...(page + 1 < pages.length && { nextCursor: String(page + 1) }),
+        ...((page + 1 < pages.length || repeatCursor) && { nextCursor: String(Math.min(page + 1, pages.length - 1)) }),
       };
     });
     upstream.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
@@ -257,40 +259,67 @@ describe("audit trail", () => {
   });
 });
 
-// Each test states the correct behavior and is expected to fail. Once a bug is
-// fixed its test reports an error: change `it.fails` to `it`.
-describe("known bugs", () => {
-  it.fails("does not run a tool when the call cannot be audited", async () => {
+describe("regressions", () => {
+  it("does not run a tool when the call cannot be audited", async () => {
     const gateway = await start("reader");
     rmSync(auditDir, { recursive: true });
-    await gateway.call("files__read").catch(() => {});
+    expect(await gateway.call("files__read")).toMatchObject({ isError: true, text: expect.stringContaining("was not run") });
     expect(received).toEqual([]);
   });
 
-  it.fails.each(["constructor", "toString", "__proto__"])("audits calls by the undefined role '%s'", async (role) => {
+  it("leaves a start record when the outcome cannot be written", async () => {
+    const gateway = await start("reader");
+    let startLog = "";
+    respond = () => {
+      startLog = auditText();
+      rmSync(auditDir, { recursive: true });
+      return ok("done");
+    };
+    await expect(gateway.call("files__read")).rejects.toThrow();
+    expect(JSON.parse(startLog.trim().split("\n")[1])).toMatchObject({ event: "tool_call_start", tool: "read", decision: "allow" });
+  });
+
+  it("links each start record to its outcome; denied calls have no start", async () => {
+    const gateway = await start("reader");
+    await gateway.call("files__read");
+    await gateway.call("files__write");
+    const [, started, finished, refused] = audit();
+    expect([started.event, finished.event, refused.event]).toEqual(["tool_call_start", "tool_call", "tool_call"]);
+    expect(started).toMatchObject({ callId: finished.callId, argsHash: finished.argsHash });
+    expect(refused.callId).not.toBe(finished.callId);
+  });
+
+  it.each(["constructor", "toString", "__proto__"])("audits calls by the undefined role '%s'", async (role) => {
     const gateway = await start(role);
     await gateway.call("files__read").catch(() => {});
     expect(received).toEqual([]);
     expect(auditedCalls()).toMatchObject([{ role, decision: "deny", outcome: "denied" }]);
   });
 
-  it.fails("keeps argument values out of the audit trail when an upstream error repeats them", async () => {
+  it("keeps argument values out of the audit trail when an upstream error repeats them", async () => {
     const gateway = await start("reader");
     respond = (args) => {
       throw new Error(`cannot open ${args.path}`);
     };
     await gateway.call("files__read", { path: "/payroll" });
-    expect(auditedCalls()).toMatchObject([{ outcome: "upstream_error" }]);
+    expect(auditedCalls()).toMatchObject([{ outcome: "upstream_error", reason: "MCP error -32603 (InternalError)" }]);
     expect(auditText()).not.toContain("payroll");
   });
 
-  it.fails("rejects a misspelled policy setting instead of ignoring it", async () => {
+  it("rejects a misspelled policy setting instead of ignoring it", async () => {
     const roles = { limited: { tools: { files: ["read"] }, rateLimitPerMin: 1 } };
     await expect(start("limited", { roles })).rejects.toThrow(/Invalid policy/);
   });
 
-  it.fails("lists permitted tools from every page of an upstream's list", async () => {
+  it("lists permitted tools from every page of an upstream's list", async () => {
     pages = [["write"], ["read"]];
+    const gateway = await start("reader");
+    expect((await gateway.tools()).map((t) => t.name)).toEqual(["files__read"]);
+  });
+
+  it("stops listing when an upstream repeats a page cursor", async () => {
+    pages = [["read"], ["write"]];
+    repeatCursor = true;
     const gateway = await start("reader");
     expect((await gateway.tools()).map((t) => t.name)).toEqual(["files__read"]);
   });

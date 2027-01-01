@@ -2,7 +2,7 @@
 
 Proof of concept: role-based MCP tool access, rate limiting and audit logging
 
-A small TypeScript gateway that sits between Claude and an MCP server. It decides which tools each role can see and call, blocks everything else by default, rate-limits callers, and writes an audit line for every call with the arguments hashed instead of stored.
+A small TypeScript gateway that sits between Claude and an MCP server. It decides which tools each role can see and call, blocks everything else by default, rate-limits callers, and audits every call with the arguments hashed instead of stored.
 
 ```
 Claude ──stdio──▶ GATEWAY ──stdio──▶ inventory MCP server
@@ -10,7 +10,7 @@ Claude ──stdio──▶ GATEWAY ──stdio──▶ inventory MCP server
                     ├─ identity     who is calling?
                     ├─ policy       may this role use this tool? (deny by default)
                     ├─ rate limit   too many calls?
-                    └─ audit        one JSON line per call, arguments hashed
+                    └─ audit        JSON lines for every call, arguments hashed
 ```
 
 The inventory server has no access control of its own, on purpose. It stands in for the third-party and internal MCP servers a company connects, most of which can't enforce company policy themselves.

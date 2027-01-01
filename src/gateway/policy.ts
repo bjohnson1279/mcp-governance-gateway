@@ -11,7 +11,8 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 
-const RoleSchema = z.object({
+// Strict: a misspelled setting is an error, not a rule that silently never applies.
+const RoleSchema = z.strictObject({
   description: z.string().optional(),
   /** server name -> tool names this role may call on that server */
   tools: z.record(z.string(), z.array(z.string().min(1))),
@@ -19,7 +20,7 @@ const RoleSchema = z.object({
   rateLimitPerMinute: z.number().int().positive().optional(),
 });
 
-export const PolicySchema = z.object({
+export const PolicySchema = z.strictObject({
   version: z.literal(1),
   defaultDecision: z.literal("deny"),
   roles: z.record(z.string(), RoleSchema),
@@ -44,12 +45,21 @@ export function loadPolicy(path: string): Policy {
   return parsePolicy(JSON.parse(readFileSync(path, "utf8")));
 }
 
+/** Own entries only, so a name like "constructor" can't match a built-in object property. */
+function lookup<T>(record: Record<string, T>, name: string): T | undefined {
+  return Object.hasOwn(record, name) ? record[name] : undefined;
+}
+
+export function findRole(policy: Policy, role: string): Policy["roles"][string] | undefined {
+  return lookup(policy.roles, role);
+}
+
 export function evaluate(policy: Policy, role: string, server: string, tool: string): Decision {
-  const rolePolicy = policy.roles[role];
+  const rolePolicy = findRole(policy, role);
   if (!rolePolicy) {
     return { allowed: false, reason: `unknown role '${role}'` };
   }
-  const allowedTools = rolePolicy.tools[server];
+  const allowedTools = lookup(rolePolicy.tools, server);
   if (!allowedTools) {
     return { allowed: false, reason: `role '${role}' has no access to server '${server}'` };
   }

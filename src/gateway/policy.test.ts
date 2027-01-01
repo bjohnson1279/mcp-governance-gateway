@@ -46,7 +46,21 @@ describe("evaluate (deny by default)", () => {
   });
 });
 
+describe("names of built-in object properties", () => {
+  it.each(["constructor", "toString", "__proto__"])("'%s' is not a role or a server", (name) => {
+    expect(evaluate(policy, name, "inventory", "list_products").allowed).toBe(false);
+    expect(evaluate(policy, "viewer", name, "list_products").allowed).toBe(false);
+  });
+});
+
 describe("parsePolicy", () => {
+  it("rejects unknown settings at every level", () => {
+    const base = { version: 1, defaultDecision: "deny" };
+    expect(() => parsePolicy({ ...base, roles: {}, rolez: {} })).toThrow(/rolez/);
+    expect(() => parsePolicy({ ...base, roles: { r: { tools: {}, rateLimitPerMin: 1 } } })).toThrow(/rateLimitPerMin/);
+  });
+
+
   it("rejects a policy whose default is not deny", () => {
     expect(() => parsePolicy({ version: 1, defaultDecision: "allow", roles: {} })).toThrow(/Invalid policy/);
   });
