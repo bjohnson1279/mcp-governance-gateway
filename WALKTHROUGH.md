@@ -23,7 +23,7 @@ The gateway is two things at once: an **MCP server** to Claude, and an **MCP cli
 ### At startup
 
 1. **Identity.** Read `GATEWAY_USER` and `GATEWAY_ROLE`. (Demo only. See section 6.)
-2. **Load and validate** `policy.json` and `gateway.config.json` with zod. A malformed policy stops the gateway; it never guesses.
+2. **Load and validate** `policy.json` and `gateway.config.json` with zod. A malformed policy, including one with a misspelled setting, stops the gateway; it never guesses.
 3. **Open the audit log** and write a `session_start` line. If that write fails, the gateway exits. No audit trail, no access.
 4. **Connect** to each upstream server listed in `gateway.config.json` by starting it as a child process and opening an MCP client session over its stdin/stdout.
 
@@ -39,9 +39,10 @@ The gateway is two things at once: an **MCP server** to Claude, and an **MCP cli
 9. **Approved server?** If the name doesn't map to a server in the registry, deny.
 10. **Allowed by policy?** Check the role against `policy.json` again. This is the real security check. Step 6 only made the list tidy; a client can call a tool by name without ever listing it, and the demo shows exactly that.
 11. **Within the rate limit?** Per user, per rolling minute.
-12. **Forward** the call unchanged to the upstream server, with a timeout.
-13. **Audit** one line: who, role, server, tool, allow or deny, reason, argument hash, duration, outcome.
-14. **Return** the result. A denial comes back as a normal tool error with a clear message, so Claude can tell the user what was blocked and why instead of failing silently.
+12. **Record the start** of a permitted call. If that write fails, the call is refused, so nothing runs unrecorded.
+13. **Forward** the call unchanged to the upstream server, with a timeout.
+14. **Audit** the outcome, allowed or denied: who, role, server, tool, reason, argument hash, duration, outcome. An upstream failure is logged by error code only, because its message could repeat the arguments.
+15. **Return** the result. A denial comes back as a normal tool error with a clear message, so Claude can tell the user what was blocked and why instead of failing silently.
 
 ## 3. Tour of the code
 
@@ -101,7 +102,7 @@ It has **no access control**. That's the point: it represents servers you don't 
 | **Log denials, not just successes** | Denied attempts are the security signal, and they also show which access people genuinely need. |
 | **Hash arguments, don't store them** | Investigators can match a log line to a known request without the log becoming a second copy of client or employee data. |
 | **Keyed hash (HMAC), not plain SHA-256** | Short arguments like `{"sku":"CMP-2002"}` could be reversed by hashing likely values. The secret key prevents that. |
-| **Fail closed on audit** | If the gateway can't record what happens, it doesn't serve anything. |
+| **Fail closed on audit** | If the gateway can't record what happens, it doesn't serve anything. This is checked at startup and again before every permitted call. |
 | **Minimal environment for upstreams** | Child servers get a basic environment plus only what the config grants, not the gateway's own secrets. |
 | **Denials as readable tool errors** | Claude can explain the block to the user ("you need editor access") instead of retrying or guessing. |
 | **Diagnostics on stderr only** | With stdio transport, stdout carries the MCP protocol. Stray output there would corrupt the session. |
