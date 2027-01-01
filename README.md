@@ -23,7 +23,7 @@ Requires Node 24 or later.
 
 ```bash
 npm install
-npm test        # 17 unit + end-to-end tests
+npm test        # unit + end-to-end tests
 npm run demo    # scripted demo: five users, four roles, then the audit trail
 ```
 

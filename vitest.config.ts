@@ -10,7 +10,7 @@ export default defineConfig({
       exclude: ["src/**/*.test.ts"],
       reporter: ["text"],
       // Just below current coverage. Raise these as tests are added.
-      thresholds: { statements: 24, branches: 29, functions: 25, lines: 25 },
+      thresholds: { statements: 98, branches: 90, functions: 98, lines: 98 },
     },
   },
 });
