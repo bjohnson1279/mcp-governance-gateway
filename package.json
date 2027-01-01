@@ -6,7 +6,9 @@
     "build": "tsc -p tsconfig.json",
     "demo": "tsx scripts/demo.ts",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "biome lint",
     "start:gateway": "node dist/gateway/index.js",
     "start:inventory": "node dist/inventory-server/index.js"
   },
@@ -17,7 +19,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
